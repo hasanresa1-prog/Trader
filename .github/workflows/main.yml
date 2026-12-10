@@ -24,7 +24,20 @@ jobs:
       - name: Extract TRADER
         run: unzip -o Trader-Flutter-0.9.zip -d source
 
-      - uses: actions/setup-java@v4
+      - name: Fix security syntax
+        working-directory: source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("lib/security.dart")
+          s = p.read_text()
+          old = "Text('Entsperren'))]))) ]);"
+          new = "Text('Entsperren'))])))) ]);"
+          assert old in s, "Expected source not found"
+          p.write_text(s.replace(old, new, 1))
+          PY
+
+      - uses: actions/setup-java@v5
         if: matrix.platform == 'android'
         with:
           distribution: temurin
@@ -41,6 +54,7 @@ jobs:
           flutter create --platforms=${{ matrix.platform }} --org com.traderapp --project-name trader --no-pub .
           python3 scripts/prepare.py
           rm -f test/widget_test.dart
+          flutter pub add --dev flutter_lints
           flutter pub get
 
       - name: Analyze
