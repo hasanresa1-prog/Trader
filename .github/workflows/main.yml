@@ -55,7 +55,9 @@ jobs:
           python3 scripts/prepare.py
           rm -f test/widget_test.dart
           flutter pub add --dev flutter_lints
+          flutter pub add image:4.11.1
           flutter pub get
+          flutter pub deps
 
       - name: Analyze
         working-directory: source
