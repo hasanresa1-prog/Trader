@@ -44,7 +44,7 @@ jobs:
           python3 scripts/prepare.py
           rm -f test/widget_test.dart
           flutter pub add --dev flutter_lints
-          flutter pub add image:4.8.0
+          flutter pub add image:4.5.4
           flutter pub get
           flutter pub deps
 
