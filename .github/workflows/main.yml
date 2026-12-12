@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Extract TRADER
-        run: unzip -o TRADER_0.11.6_Unlock_Fix.zip -d source
+        run: unzip -o TRADER_0.11.7_Test_Update.zip -d source
 
      
 
