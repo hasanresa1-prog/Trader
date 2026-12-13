@@ -21,8 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract TRADER
-        run: unzip -o TRADER_0.11.8_Ohne_Login.zip -d source
+            - name: Extract TRADER
+              run: unzip -o TRADER_0.12.2_Interne_Gewinne.zip -d source
+        
 
      
 
