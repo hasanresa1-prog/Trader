@@ -21,8 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      
       - name: Extract TRADER
-        run: unzip -o TRADER_0.12.9_Versand.zip -d source
+        run: unzip -o TRADER_0.12.10_Design_Zahlen.zip -d source
       
               
         
