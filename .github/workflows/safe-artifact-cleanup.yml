@@ -1,0 +1,72 @@
+name: Safe build artifact cleanup
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview only
+        type: boolean
+        default: true
+  push:
+    paths:
+      - '.github/workflows/safe-artifact-cleanup.yml'
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: safe-artifact-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Protect latest tested platform builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          python3 - <<'PY'
+          import os,json,subprocess
+          repo=os.environ['REPO']
+          dry=os.environ.get('DRY_RUN','').lower()=='true'
+          def api(path,*args):
+              return subprocess.check_output(['gh','api',*args,path],text=True)
+          rules={'Trader':{'TRADER-android':'android','TRADER-ios':'ios'}}.get(repo.split('/')[-1],{})
+          if not rules:
+              print('Protected: no approved tested artifact family configured. No deletions.')
+              raise SystemExit(0)
+          pages=json.loads(api(f'repos/{repo}/actions/artifacts?per_page=100','--paginate','--slurp'))
+          artifacts=[a for p in pages for a in p['artifacts'] if not a['expired']]
+          def run(a):
+              return json.loads(api(f"repos/{repo}/actions/runs/{a['workflow_run']['id']}"))
+          def key(a): return (a['created_at'],a['id'])
+          for name,platform in rules.items():
+              group=sorted([a for a in artifacts if a['name']==name],key=key,reverse=True)
+              keep=None
+              for a in group:
+                  r=run(a)
+                  if r.get('status')!='completed' or r.get('conclusion')!='success' or r.get('path')!='.github/workflows/main.yml' or r.get('head_branch')!='main': continue
+                  jobs=json.loads(api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100"))['jobs']
+                  for j in jobs:
+                      if j.get('conclusion')!='success' or not j['name'].endswith(', '+platform+')'): continue
+                      steps={s['name']:s['conclusion'] for s in j['steps']}
+                      if all(steps.get(s)=='success' for s in ['Run tests','Build '+('Android' if platform=='android' else 'iOS'),'Upload App']):
+                          keep=a
+                          break
+                  if keep: break
+              if not keep:
+                  print('KEEP ALL: no verified replacement',name)
+                  continue
+              print('KEEP',keep['id'],name)
+              for a in group:
+                  if key(a)>=key(keep) or a['workflow_run']['id']==keep['workflow_run']['id']: continue
+                  r=run(a)
+                  if r.get('status')!='completed' or r.get('path')!='.github/workflows/main.yml' or r.get('head_branch')!='main': continue
+                  current=json.loads(api(f"repos/{repo}/actions/artifacts/{keep['id']}"))
+                  if current.get('expired') or current.get('id')!=keep['id']: raise RuntimeError('Replacement unavailable')
+                  print('WOULD DELETE' if dry else 'DELETE',a['id'],name)
+                  if not dry: api(f"repos/{repo}/actions/artifacts/{a['id']}",'-X','DELETE')
+          print('Source, databases, logs, releases, unknown artifacts and Git history untouched.')
+          PY
